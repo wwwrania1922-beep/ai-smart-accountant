@@ -1,7 +1,12 @@
-from fastapi import APIRouter, Depends, HTTPException
+import shutil
+import tempfile
+from pathlib import Path
+
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
+from app.agents.invoice_parser import MIME_TYPES, parse_invoice
 from app.db.database import get_db
 from app.models import Account, Company, Invoice
 from app.schemas import AccountOut, InvoiceIn, InvoiceOut
@@ -62,6 +67,38 @@ def get_invoice(company_id: int, invoice_id: int, db: Session = Depends(get_db))
 )
 def upload_invoice(company_id: int, data: InvoiceIn, db: Session = Depends(get_db)):
     get_company_or_404(db, company_id)
+    invoice, _problems = create_invoice(db, company_id, data)
+    return invoice
+
+
+@router.post(
+    "/companies/{company_id}/invoices/scan",
+    response_model=InvoiceOut,
+    status_code=201,
+)
+def scan_invoice(
+    company_id: int,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+):
+    get_company_or_404(db, company_id)
+
+    suffix = Path(file.filename or "").suffix.lower()
+    if suffix not in MIME_TYPES:
+        raise HTTPException(status_code=400, detail="Unsupported file type")
+
+    with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
+        shutil.copyfileobj(file.file, tmp)
+        tmp_path = tmp.name
+
+    try:
+        data = parse_invoice(tmp_path)
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Could not read invoice: {exc}")
+    finally:
+        Path(tmp_path).unlink(missing_ok=True)
+
+    data.source_file = file.filename
     invoice, _problems = create_invoice(db, company_id, data)
     return invoice
 
