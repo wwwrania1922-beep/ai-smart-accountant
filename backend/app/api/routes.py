@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.agents.invoice_parser import MIME_TYPES, parse_invoice
 from app.db.database import get_db
-from app.models import Account, Company, Invoice
+from app.models import Account, AuditLog, Company, Invoice
 from app.schemas import AccountOut, InvoiceIn, InvoiceOut
 from app.services.invoice_service import create_invoice
 from app.services.report_service import expenses_summary, trial_balance
@@ -60,6 +60,25 @@ def get_invoice(company_id: int, invoice_id: int, db: Session = Depends(get_db))
     if invoice is None:
         raise HTTPException(status_code=404, detail="Invoice not found")
     return invoice
+
+
+@router.get("/companies/{company_id}/invoices/{invoice_id}/review")
+def get_invoice_review(
+    company_id: int, invoice_id: int, db: Session = Depends(get_db)
+):
+    get_company_or_404(db, company_id)
+    stmt = (
+        select(AuditLog)
+        .where(
+            AuditLog.company_id == company_id,
+            AuditLog.entity_type == "invoice",
+            AuditLog.entity_id == invoice_id,
+        )
+        .order_by(AuditLog.id.desc())
+    )
+    log = db.scalars(stmt).first()
+    problems = (log.details or {}).get("problems", []) if log else []
+    return {"invoice_id": invoice_id, "problems": problems}
 
 
 @router.post(
