@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
+from app.agents.cashflow_agent import run as run_cashflow_agent
 from app.agents.invoice_parser import MIME_TYPES, parse_invoice
 from app.db.database import get_db
 from app.models import Account, AuditLog, Company, Invoice
@@ -132,3 +133,11 @@ def get_trial_balance(company_id: int, db: Session = Depends(get_db)):
 def get_expenses(company_id: int, db: Session = Depends(get_db)):
     get_company_or_404(db, company_id)
     return expenses_summary(db, company_id)
+
+
+@router.get("/companies/{company_id}/reports/cashflow")
+def get_cashflow(
+    company_id: int, use_ai: bool = True, db: Session = Depends(get_db)
+):
+    get_company_or_404(db, company_id)
+    return run_cashflow_agent(db, company_id, use_ai=use_ai)

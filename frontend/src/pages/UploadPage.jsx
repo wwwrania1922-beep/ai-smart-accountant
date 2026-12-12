@@ -1,12 +1,29 @@
 import { useState } from "react";
-import { AlertTriangle, CheckCircle2, UploadCloud } from "lucide-react";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Loader2,
+  UploadCloud,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { cn } from "@/lib/utils";
 import { getInvoiceReview, scanInvoice } from "../api";
-
-const STATUS_LABELS = {
-  pending_review: "في انتظار المراجعة",
-  needs_review: "تحتاج مراجعة بشرية",
-  approved: "معتمدة",
-};
+import StatusBadge from "../components/StatusBadge";
 
 export default function UploadPage({ onUploaded }) {
   const [file, setFile] = useState(null);
@@ -47,128 +64,117 @@ export default function UploadPage({ onUploaded }) {
   }
 
   return (
-    <div className="panel">
-      <h2>
-        <UploadCloud size={20} />
-        رفع فاتورة
-      </h2>
-
-      <label
-        className="dropzone"
-        style={dragging ? { borderColor: "var(--accent)" } : undefined}
-        onDragOver={(e) => {
-          e.preventDefault();
-          setDragging(true);
-        }}
-        onDragLeave={() => setDragging(false)}
-        onDrop={(e) => {
-          e.preventDefault();
-          setDragging(false);
-          pick(e.dataTransfer.files[0]);
-        }}
-      >
-        <UploadCloud size={36} />
-        <span>
-          {file ? file.name : "اسحبي صورة الفاتورة هنا أو اضغطي للاختيار"}
-        </span>
-        <span className="muted" style={{ fontSize: 13 }}>
-          PNG أو JPG أو PDF
-        </span>
-        <input
-          type="file"
-          accept=".png,.jpg,.jpeg,.webp,.pdf"
-          onChange={(e) => pick(e.target.files[0])}
-        />
-      </label>
-
-      {preview && (
-        <img
-          src={preview}
-          alt="معاينة الفاتورة"
-          style={{
-            display: "block",
-            maxHeight: 220,
-            margin: "16px auto 0",
-            borderRadius: 10,
-            border: "1px solid var(--border)",
-          }}
-        />
-      )}
-
-      <div style={{ marginTop: 16 }}>
-        <button onClick={handleSubmit} disabled={!file || loading}>
-          {loading
-            ? "الـ Agent بيقرا الفاتورة ويتحقق من الأرقام..."
-            : "قراءة الفاتورة"}
-        </button>
-      </div>
-
-      {error && (
-        <p style={{ color: "var(--warn)", marginTop: 16 }}>حدث خطأ: {error}</p>
-      )}
-
-      {result && (
-        <div style={{ marginTop: 24 }}>
-          <h3>
-            {result.invoice_number} - {result.supplier_name}
-          </h3>
-          <p>
-            <span className={`badge ${result.status}`}>
-              {STATUS_LABELS[result.status] ?? result.status}
-            </span>
-          </p>
-
-          {problems.length > 0 ? (
-            <div
-              style={{
-                display: "flex",
-                gap: 8,
-                color: "var(--warn)",
-                margin: "12px 0",
-              }}
-            >
-              <AlertTriangle size={18} />
-              <ul style={{ margin: 0, paddingRight: 18 }}>
-                {problems.map((p, i) => (
-                  <li key={i}>{p}</li>
-                ))}
-              </ul>
-            </div>
-          ) : (
-            <p style={{ color: "var(--ok)", display: "flex", gap: 8 }}>
-              <CheckCircle2 size={18} />
-              الأرقام سليمة ولا توجد مشاكل.
-            </p>
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <UploadCloud className="size-5" />
+          رفع فاتورة
+        </CardTitle>
+        <CardDescription>
+          الـ Agent يقرأ الفاتورة، والكود يتحقق من الأرقام قبل التسجيل
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <label
+          className={cn(
+            "flex cursor-pointer flex-col items-center gap-2 rounded-xl border-2 border-dashed p-10 text-center text-muted-foreground transition hover:border-primary hover:text-foreground",
+            dragging && "border-primary text-foreground"
           )}
+          onDragOver={(e) => {
+            e.preventDefault();
+            setDragging(true);
+          }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setDragging(false);
+            pick(e.dataTransfer.files[0]);
+          }}
+        >
+          <UploadCloud className="size-9" />
+          <span>
+            {file ? file.name : "اسحبي صورة الفاتورة هنا أو اضغطي للاختيار"}
+          </span>
+          <span className="text-xs">PNG أو JPG أو PDF</span>
+          <input
+            type="file"
+            className="hidden"
+            accept=".png,.jpg,.jpeg,.webp,.pdf"
+            onChange={(e) => pick(e.target.files[0])}
+          />
+        </label>
 
-          <p className="muted">
-            التاريخ: {result.issue_date} | قبل الضريبة: {result.subtotal} |
-            الضريبة: {result.tax_amount} | الإجمالي: {result.total}{" "}
-            {result.currency}
-          </p>
+        {preview && (
+          <img
+            src={preview}
+            alt="معاينة الفاتورة"
+            className="mx-auto max-h-56 rounded-lg border"
+          />
+        )}
 
-          <table>
-            <thead>
-              <tr>
-                <th>البند</th>
-                <th>الكمية</th>
-                <th>سعر الوحدة</th>
-                <th>الإجمالي</th>
-              </tr>
-            </thead>
-            <tbody>
-              {result.items.map((item) => (
-                <tr key={item.id}>
-                  <td>{item.description}</td>
-                  <td>{item.quantity}</td>
-                  <td>{item.unit_price}</td>
-                  <td>{item.line_total}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </div>
+        <Button onClick={handleSubmit} disabled={!file || loading}>
+          {loading && <Loader2 className="size-4 animate-spin" />}
+          {loading
+            ? "الـ Agent يقرأ الفاتورة ويتحقق من الأرقام..."
+            : "قراءة الفاتورة"}
+        </Button>
+
+        {error && <p className="text-amber-400">حدث خطأ: {error}</p>}
+
+        {result && (
+          <div className="space-y-3 pt-2">
+            <div className="flex items-center gap-3">
+              <h3 className="text-lg font-semibold">
+                {result.invoice_number} - {result.supplier_name}
+              </h3>
+              <StatusBadge status={result.status} />
+            </div>
+
+            {problems.length > 0 ? (
+              <div className="flex gap-2 text-amber-400">
+                <AlertTriangle className="size-5 shrink-0" />
+                <ul className="list-disc ps-5">
+                  {problems.map((p, i) => (
+                    <li key={i}>{p}</li>
+                  ))}
+                </ul>
+              </div>
+            ) : (
+              <p className="flex items-center gap-2 text-emerald-400">
+                <CheckCircle2 className="size-5" />
+                الأرقام سليمة ولا توجد مشاكل.
+              </p>
+            )}
+
+            <p className="text-sm text-muted-foreground">
+              التاريخ: {result.issue_date} | قبل الضريبة: {result.subtotal} |
+              الضريبة: {result.tax_amount} | الإجمالي: {result.total}{" "}
+              {result.currency}
+            </p>
+
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="text-start">البند</TableHead>
+                  <TableHead className="text-start">الكمية</TableHead>
+                  <TableHead className="text-start">سعر الوحدة</TableHead>
+                  <TableHead className="text-start">الإجمالي</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {result.items.map((item) => (
+                  <TableRow key={item.id}>
+                    <TableCell>{item.description}</TableCell>
+                    <TableCell>{item.quantity}</TableCell>
+                    <TableCell>{item.unit_price}</TableCell>
+                    <TableCell>{item.line_total}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        )}
+      </CardContent>
+    </Card>
   );
 }
