@@ -55,6 +55,10 @@ export function getCashflow(useAi = true) {
   return request(`/companies/${COMPANY_ID}/reports/cashflow?use_ai=${useAi}`);
 }
 
+export function getAdvisor(useAi = true) {
+  return request(`/companies/${COMPANY_ID}/advisor?use_ai=${useAi}`);
+}
+
 export function scanInvoice(file) {
   const formData = new FormData();
   formData.append("file", file);

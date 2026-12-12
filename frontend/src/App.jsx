@@ -5,11 +5,13 @@ import {
   Calculator,
   FileText,
   LayoutDashboard,
+  Lightbulb,
   TrendingUp,
 } from "lucide-react";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
+import AdvisorPage from "./pages/AdvisorPage";
 import AgentsPage from "./pages/AgentsPage";
 import CashflowPage from "./pages/CashflowPage";
 import DashboardPage from "./pages/DashboardPage";
@@ -21,6 +23,7 @@ const NAV = [
   { id: "invoices", label: "الفواتير", icon: FileText },
   { id: "reports", label: "التقارير", icon: BarChart3 },
   { id: "cashflow", label: "التدفق النقدي", icon: TrendingUp },
+  { id: "advisor", label: "المستشار المالي", icon: Lightbulb },
   { id: "agents", label: "الوكلاء الأذكياء", icon: Bot },
 ];
 
@@ -81,6 +84,7 @@ export default function App() {
             {page === "invoices" && <InvoicesPage key={refreshKey} />}
             {page === "reports" && <ReportsPage key={refreshKey} />}
             {page === "cashflow" && <CashflowPage key={refreshKey} />}
+            {page === "advisor" && <AdvisorPage key={refreshKey} />}
             {page === "agents" && <AgentsPage />}
           </div>
         </main>

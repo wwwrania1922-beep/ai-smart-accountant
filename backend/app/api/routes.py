@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
+from app.agents.advisor_agent import run as run_advisor_agent
 from app.agents.cashflow_agent import run as run_cashflow_agent
 from app.agents.invoice_parser import MIME_TYPES, parse_invoice
 from app.db.database import get_db
@@ -193,3 +194,11 @@ def get_cashflow(
 ):
     get_company_or_404(db, company_id)
     return run_cashflow_agent(db, company_id, use_ai=use_ai)
+
+
+@router.get("/companies/{company_id}/advisor")
+def get_advisor(
+    company_id: int, use_ai: bool = True, db: Session = Depends(get_db)
+):
+    get_company_or_404(db, company_id)
+    return run_advisor_agent(db, company_id, use_ai=use_ai)
