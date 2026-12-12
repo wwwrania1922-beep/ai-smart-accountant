@@ -10,12 +10,37 @@ async function request(path, options) {
   return response.json();
 }
 
+function postJson(path, body) {
+  return request(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+export function getAccounts() {
+  return request(`/companies/${COMPANY_ID}/accounts`);
+}
+
 export function getInvoices() {
   return request(`/companies/${COMPANY_ID}/invoices`);
 }
 
 export function getInvoiceReview(invoiceId) {
   return request(`/companies/${COMPANY_ID}/invoices/${invoiceId}/review`);
+}
+
+export function approveInvoice(invoiceId, expenseAccountId, acknowledgeProblems) {
+  return postJson(`/companies/${COMPANY_ID}/invoices/${invoiceId}/approve`, {
+    expense_account_id: expenseAccountId,
+    acknowledge_problems: acknowledgeProblems,
+  });
+}
+
+export function rejectInvoice(invoiceId, reason) {
+  return postJson(`/companies/${COMPANY_ID}/invoices/${invoiceId}/reject`, {
+    reason,
+  });
 }
 
 export function getTrialBalance() {

@@ -21,10 +21,14 @@ export default function InvoicesPage() {
   const [error, setError] = useState(null);
   const [selected, setSelected] = useState(null);
 
-  useEffect(() => {
+  function load() {
     getInvoices()
       .then(setInvoices)
       .catch((err) => setError(err.message));
+  }
+
+  useEffect(() => {
+    load();
   }, []);
 
   if (error) return <p className="text-muted-foreground">حدث خطأ: {error}</p>;
@@ -80,6 +84,10 @@ export default function InvoicesPage() {
           key={selected.id}
           invoice={selected}
           onClose={() => setSelected(null)}
+          onChanged={() => {
+            setSelected(null);
+            load();
+          }}
         />
       )}
     </div>

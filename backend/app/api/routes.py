@@ -10,7 +10,18 @@ from app.agents.cashflow_agent import run as run_cashflow_agent
 from app.agents.invoice_parser import MIME_TYPES, parse_invoice
 from app.db.database import get_db
 from app.models import Account, AuditLog, Company, Invoice
-from app.schemas import AccountOut, InvoiceIn, InvoiceOut
+from app.schemas import (
+    AccountOut,
+    ApproveIn,
+    InvoiceIn,
+    InvoiceOut,
+    RejectIn,
+)
+from app.services.approval_service import (
+    ApprovalError,
+    approve_invoice,
+    reject_invoice,
+)
 from app.services.invoice_service import create_invoice
 from app.services.report_service import expenses_summary, trial_balance
 
@@ -42,7 +53,7 @@ def list_invoices(company_id: int, db: Session = Depends(get_db)):
         select(Invoice)
         .where(Invoice.company_id == company_id)
         .options(selectinload(Invoice.items))
-        .order_by(Invoice.issue_date.desc())
+        .order_by(Invoice.issue_date.desc(), Invoice.id.desc())
     )
     return db.scalars(stmt).all()
 
@@ -74,6 +85,7 @@ def get_invoice_review(
             AuditLog.company_id == company_id,
             AuditLog.entity_type == "invoice",
             AuditLog.entity_id == invoice_id,
+            AuditLog.action == "invoice_created",
         )
         .order_by(AuditLog.id.desc())
     )
@@ -121,6 +133,46 @@ def scan_invoice(
     data.source_file = file.filename
     invoice, _problems = create_invoice(db, company_id, data)
     return invoice
+
+
+@router.post(
+    "/companies/{company_id}/invoices/{invoice_id}/approve",
+    response_model=InvoiceOut,
+)
+def approve(
+    company_id: int,
+    invoice_id: int,
+    data: ApproveIn,
+    db: Session = Depends(get_db),
+):
+    get_company_or_404(db, company_id)
+    try:
+        return approve_invoice(
+            db,
+            company_id,
+            invoice_id,
+            data.expense_account_id,
+            data.acknowledge_problems,
+        )
+    except ApprovalError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message)
+
+
+@router.post(
+    "/companies/{company_id}/invoices/{invoice_id}/reject",
+    response_model=InvoiceOut,
+)
+def reject(
+    company_id: int,
+    invoice_id: int,
+    data: RejectIn,
+    db: Session = Depends(get_db),
+):
+    get_company_or_404(db, company_id)
+    try:
+        return reject_invoice(db, company_id, invoice_id, data.reason)
+    except ApprovalError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message)
 
 
 @router.get("/companies/{company_id}/reports/trial-balance")

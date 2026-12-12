@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { AlertTriangle, CheckCircle2, X } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Loader2, X, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -10,18 +10,73 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { getInvoiceReview } from "../api";
+import {
+  approveInvoice,
+  getAccounts,
+  getInvoiceReview,
+  rejectInvoice,
+} from "../api";
 import StatusBadge from "../components/StatusBadge";
 
-export default function InvoiceDetails({ invoice, onClose }) {
+export default function InvoiceDetails({ invoice, onClose, onChanged }) {
   const [problems, setProblems] = useState(null);
   const [error, setError] = useState(null);
+  const [accounts, setAccounts] = useState([]);
+  const [accountId, setAccountId] = useState("");
+  const [acknowledged, setAcknowledged] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState(null);
+
+  const canDecide =
+    invoice.status === "pending_review" || invoice.status === "needs_review";
+  const needsAck = invoice.status === "needs_review";
 
   useEffect(() => {
     getInvoiceReview(invoice.id)
       .then((data) => setProblems(data.problems))
       .catch((err) => setError(err.message));
   }, [invoice.id]);
+
+  useEffect(() => {
+    if (!canDecide) return;
+    getAccounts()
+      .then((list) =>
+        setAccounts(
+          list.filter((a) => a.type === "expense" || a.code.startsWith("15"))
+        )
+      )
+      .catch((err) => setActionError(err.message));
+  }, [canDecide]);
+
+  async function handleApprove() {
+    if (!accountId) {
+      setActionError("اختاري حساب المصروف أولاً.");
+      return;
+    }
+    setBusy(true);
+    setActionError(null);
+    try {
+      await approveInvoice(invoice.id, Number(accountId), acknowledged);
+      onChanged();
+    } catch (err) {
+      setActionError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleReject() {
+    setBusy(true);
+    setActionError(null);
+    try {
+      await rejectInvoice(invoice.id, null);
+      onChanged();
+    } catch (err) {
+      setActionError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   return (
     <Card>
@@ -87,6 +142,62 @@ export default function InvoiceDetails({ invoice, onClose }) {
                 <li key={i}>{p}</li>
               ))}
             </ul>
+          </div>
+        )}
+
+        {canDecide && (
+          <div className="space-y-3 rounded-xl border p-4">
+            <h4 className="font-semibold">القرار البشري</h4>
+            <p className="text-sm text-muted-foreground">
+              عند الاعتماد يتولّد القيد المحاسبي بالكود: مدين (حساب المصروف +
+              ضريبة المدخلات) ودائن (الموردون).
+            </p>
+
+            <select
+              value={accountId}
+              onChange={(e) => setAccountId(e.target.value)}
+              className="h-9 w-full rounded-md border bg-background px-3 text-sm"
+            >
+              <option value="">اختاري حساب المصروف أو الأصل...</option>
+              {accounts.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.code} - {a.name}
+                </option>
+              ))}
+            </select>
+
+            {needsAck && (
+              <label className="flex items-center gap-2 text-sm text-amber-400">
+                <input
+                  type="checkbox"
+                  checked={acknowledged}
+                  onChange={(e) => setAcknowledged(e.target.checked)}
+                />
+                اطّلعت على المشاكل أعلاه وأريد الاعتماد رغم ذلك
+              </label>
+            )}
+
+            {actionError && (
+              <p className="text-sm text-red-400">{actionError}</p>
+            )}
+
+            <div className="flex gap-3">
+              <Button
+                onClick={handleApprove}
+                disabled={busy || (needsAck && !acknowledged)}
+              >
+                {busy ? (
+                  <Loader2 className="size-4 animate-spin" />
+                ) : (
+                  <CheckCircle2 className="size-4" />
+                )}
+                اعتماد وتسجيل القيد
+              </Button>
+              <Button variant="destructive" onClick={handleReject} disabled={busy}>
+                <XCircle className="size-4" />
+                رفض
+              </Button>
+            </div>
           </div>
         )}
       </CardContent>

@@ -58,3 +58,12 @@ class InvoiceIn(BaseModel):
     total: Decimal
     source_file: str | None = None
     items: list[InvoiceItemIn]
+
+
+class ApproveIn(BaseModel):
+    expense_account_id: int
+    acknowledge_problems: bool = False
+
+
+class RejectIn(BaseModel):
+    reason: str | None = None

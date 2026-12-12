@@ -14,6 +14,10 @@ const STATUS = {
     label: "تحتاج مراجعة بشرية",
     cls: "border-amber-500/30 bg-amber-500/10 text-amber-400",
   },
+  rejected: {
+    label: "مرفوضة",
+    cls: "border-red-500/30 bg-red-500/10 text-red-400",
+  },
 };
 
 export default function StatusBadge({ status }) {
